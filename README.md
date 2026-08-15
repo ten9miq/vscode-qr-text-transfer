@@ -1,5 +1,7 @@
 # QR Text Transfer
 
+[English](README.md) | [日本語](README.ja.md)
+
 QR Text Transfer is a VS Code extension for moving selected text to another environment through one or more QR codes, without uploading that text anywhere. It preserves UTF-8 text including Japanese, emoji, line endings, tabs, spaces, source code, and JSON.
 
 ## Encode text
