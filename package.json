@@ -1,0 +1,93 @@
+{
+  "name": "vscode-qr-text-transfer",
+  "displayName": "QR Text Transfer",
+  "description": "Transfer selected text offline through one or more QR codes.",
+  "version": "0.1.0",
+  "publisher": "replace-me",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/replace-me/vscode-qr-text-transfer.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:qrTextTransfer.encodeSelection",
+    "onCommand:qrTextTransfer.decodeSelection"
+  ],
+  "main": "./out/src/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "qrTextTransfer.encodeSelection",
+        "title": "Encode Selection to QR",
+        "category": "QR Text Transfer"
+      },
+      {
+        "command": "qrTextTransfer.decodeSelection",
+        "title": "Decode QR Transfer",
+        "category": "QR Text Transfer"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "qrTextTransfer.encodeSelection",
+          "when": "editorHasSelection",
+          "group": "navigation@100"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "QR Text Transfer",
+      "properties": {
+        "qrTextTransfer.errorCorrectionLevel": {
+          "type": "string",
+          "enum": [
+            "L",
+            "M",
+            "Q",
+            "H"
+          ],
+          "default": "L",
+          "description": "QR code error correction level. Higher levels reduce capacity."
+        },
+        "qrTextTransfer.chunkSize": {
+          "type": "integer",
+          "default": 2000,
+          "minimum": 500,
+          "maximum": 3000,
+          "description": "Maximum final packet length, including the packet header."
+        },
+        "qrTextTransfer.brotliQuality": {
+          "type": "integer",
+          "default": 11,
+          "minimum": 0,
+          "maximum": 11,
+          "description": "Brotli compression quality used before QR encoding."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "pretest": "npm run compile",
+    "test": "node --test out/test/*.test.js",
+    "package": "vsce package"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.6.0",
+    "typescript": "^5.9.0"
+  }
+}
