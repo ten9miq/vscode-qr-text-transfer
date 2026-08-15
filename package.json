@@ -17,6 +17,7 @@
   ],
   "activationEvents": [
     "onCommand:qrTextTransfer.encodeSelection",
+    "onCommand:qrTextTransfer.encodeSelectionPlain",
     "onCommand:qrTextTransfer.decodeSelection"
   ],
   "main": "./out/src/extension.js",
@@ -25,6 +26,11 @@
       {
         "command": "qrTextTransfer.encodeSelection",
         "title": "Encode Selection to QR",
+        "category": "QR Text Transfer"
+      },
+      {
+        "command": "qrTextTransfer.encodeSelectionPlain",
+        "title": "Encode Selection as Plain Text QR",
         "category": "QR Text Transfer"
       },
       {
@@ -61,7 +67,7 @@
           "default": 2000,
           "minimum": 500,
           "maximum": 3000,
-          "description": "Maximum final packet length, including the packet header."
+          "description": "Maximum chunk length. For QTXT1, this includes the packet header. For plain text, this is the maximum number of Unicode code points per QR; actual chunks may be smaller to fit QR capacity."
         },
         "qrTextTransfer.brotliQuality": {
           "type": "integer",
