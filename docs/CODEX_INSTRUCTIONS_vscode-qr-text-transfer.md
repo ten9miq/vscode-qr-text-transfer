@@ -420,6 +420,13 @@ Packet: 1 / 4
 
 QR の自動切り替えは初期版では不要。
 
+## Localization
+
+- `package.json`のコマンド名、設定名、説明は`package.nls.json`と`package.nls.ja.json`で管理する。
+- 実行時の通知、確認、エラー、WebViewの文字列は`vscode.l10n.t()`と`l10n/bundle.l10n.ja.json`で管理する。
+- VS Codeの表示言語が日本語の場合は日本語を使用し、翻訳がない言語では英語へフォールバックする。
+- QTXT1パケット、設定ID、コマンドIDなどの機械処理用文字列は翻訳しない。
+
 ---
 
 # QR rendering quality

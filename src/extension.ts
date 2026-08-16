@@ -6,6 +6,7 @@ import {
   DEFAULT_MAX_QR_VERSION,
   type ErrorCorrectionLevel,
 } from "./config";
+import { localizeErrorMessage } from "./localization";
 import { decodeTransfer, encodeTransfer } from "./protocol/transfer";
 import {
   generatePlainTextQrSvgs,
@@ -95,7 +96,7 @@ async function encodeSelection(initialMode: QrDisplayMode): Promise<void> {
       initialProtocol = await vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Notification,
-          title: "QR Text Transfer: generating QTXT1 QR codes",
+          title: vscode.l10n.t("QR Text Transfer: Generating QTXT1 QR codes..."),
         },
         () => generateProtocol(initialMaxQrVersion),
       );
@@ -109,31 +110,38 @@ async function encodeSelection(initialMode: QrDisplayMode): Promise<void> {
       generatePlain,
     });
   } catch (error) {
-    void vscode.window.showErrorMessage(`QR Text Transfer: ${errorMessage(error)}`);
+    void vscode.window.showErrorMessage(
+      `QR Text Transfer: ${localizeErrorMessage(error)}`,
+    );
   }
 }
 
 async function getTextToEncode(): Promise<string | undefined> {
   const editor = vscode.window.activeTextEditor;
   if (!editor) {
-    void vscode.window.showWarningMessage("Open a text document before encoding.");
+    void vscode.window.showWarningMessage(
+      vscode.l10n.t("Open a text document before encoding."),
+    );
     return undefined;
   }
 
   let text = editor.document.getText(editor.selection);
   if (editor.selection.isEmpty) {
+    const encodeEntireDocument = vscode.l10n.t("Encode Entire Document");
     const choice = await vscode.window.showWarningMessage(
-      "No text is selected. Encode the entire document?",
+      vscode.l10n.t("No text is selected. Encode the entire document?"),
       { modal: true },
-      "Encode Entire Document",
+      encodeEntireDocument,
     );
-    if (choice !== "Encode Entire Document") {
+    if (choice !== encodeEntireDocument) {
       return undefined;
     }
     text = editor.document.getText();
   }
   if (text.length === 0) {
-    void vscode.window.showWarningMessage("There is no text to encode.");
+    void vscode.window.showWarningMessage(
+      vscode.l10n.t("There is no text to encode."),
+    );
     return undefined;
   }
   return text;
@@ -149,20 +157,22 @@ async function decodeSelection(): Promise<void> {
     } else {
       const items: Array<vscode.QuickPickItem & { source: "clipboard" | "document" }> = [
         {
-          label: "$(clippy) Decode from Clipboard",
-          description: "Read QTXT1 packets from the clipboard",
+          label: vscode.l10n.t("$(clippy) Decode from Clipboard"),
+          description: vscode.l10n.t("Read QTXT1 packets from the clipboard"),
           source: "clipboard",
         },
       ];
       if (editor) {
         items.push({
-          label: "$(file) Decode Entire Document",
-          description: "Read QTXT1 packets from the active document",
+          label: vscode.l10n.t("$(file) Decode Entire Document"),
+          description: vscode.l10n.t(
+            "Read QTXT1 packets from the active document",
+          ),
           source: "document",
         });
       }
       const choice = await vscode.window.showQuickPick(items, {
-        placeHolder: "Choose where to read QR packet text from",
+        placeHolder: vscode.l10n.t("Choose where to read QR packet text from"),
       });
       if (!choice) {
         return;
@@ -177,10 +187,8 @@ async function decodeSelection(): Promise<void> {
     const document = await vscode.workspace.openTextDocument({ content: decoded });
     await vscode.window.showTextDocument(document, { preview: false });
   } catch (error) {
-    void vscode.window.showErrorMessage(`QR Text Transfer: ${errorMessage(error)}`);
+    void vscode.window.showErrorMessage(
+      `QR Text Transfer: ${localizeErrorMessage(error)}`,
+    );
   }
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

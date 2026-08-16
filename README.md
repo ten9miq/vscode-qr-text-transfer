@@ -15,6 +15,8 @@ The WebView shows the original byte count, encoded payload size, compression met
 
 Use the **Maximum QR version** slider to regenerate the current mode with a limit from `4` to `40`. The slider starts at `qrTextTransfer.maxQrVersion`, applies changes after a short delay, and caches recent mode/version combinations. It affects only the current WebView and does not change the VS Code setting.
 
+Command titles, settings, notifications, errors, and the QR WebView are displayed in Japanese when the VS Code display language is Japanese. Other display languages use English.
+
 ### Plain text mode
 
 Enable **Plain text QR (no QTXT1 protocol, compression, or Base45)** in the WebView to generate QR codes containing the original text directly. Plain QR generation starts only when the checkbox is enabled; a loading indicator is shown while it runs. Unchecking it returns to QTXT1 mode, reusing an already generated result when available.

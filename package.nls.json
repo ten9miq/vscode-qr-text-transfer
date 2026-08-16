@@ -1,0 +1,12 @@
+{
+  "displayName": "QR Text Transfer",
+  "description": "Transfer selected text offline through one or more QR codes.",
+  "command.category": "QR Text Transfer",
+  "command.encodeSelection.title": "Encode Selection to QR",
+  "command.encodeSelectionPlain.title": "Encode Selection as Plain Text QR",
+  "command.decodeSelection.title": "Decode QR Transfer",
+  "configuration.title": "QR Text Transfer",
+  "configuration.errorCorrectionLevel.description": "QR code error correction level. Higher levels reduce capacity.",
+  "configuration.maxQrVersion.description": "Maximum QR Code version for both QTXT1 and plain-text modes. Smaller values produce less dense QR codes and may increase the QR count.",
+  "configuration.brotliQuality.description": "Brotli compression quality used before QR encoding."
+}

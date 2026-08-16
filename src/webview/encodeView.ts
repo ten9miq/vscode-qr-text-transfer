@@ -6,6 +6,7 @@ import {
   MAX_MAX_QR_VERSION,
   MIN_MAX_QR_VERSION,
 } from "../config";
+import { localizeErrorMessage } from "../localization";
 import type { EncodedTransfer } from "../protocol/transfer";
 import { qrVersionFromSvg } from "../qr/generator";
 
@@ -126,7 +127,7 @@ export function showEncodeView(options: EncodeViewOptions): void {
           mode: message.mode,
           maxQrVersion: message.maxQrVersion,
           requestId: message.requestId,
-          message: errorMessage(error),
+          message: localizeErrorMessage(error),
         });
       }
     } finally {
@@ -171,22 +172,45 @@ function protocolViewData(
   const compressedLabel =
     transfer.compressionType === "B"
       ? "Brotli"
-      : "Raw (Brotli was not smaller)";
+      : vscode.l10n.t("Raw (Brotli was not smaller)");
 
   return {
     images: qrSvgs.map(svgDataUrl),
     versions: qrSvgs.map(qrVersionFromSvg),
     maxQrVersion,
-    imageAltPrefix: "QTXT1 transfer packet",
+    imageAltPrefix: vscode.l10n.t("QTXT1 transfer packet"),
     stats: [
-      ["Original", `${formatNumber(transfer.originalSize)} bytes (UTF-8)`],
-      ["Encoded payload", `${formatNumber(transfer.payloadSize)} bytes`],
-      ["Compression", `${compressionPercent}% (${compressedLabel})`],
-      ["Base45", `${formatNumber(transfer.base45Size)} chars`],
-      ["Protocol", "QTXT1"],
-      ["QR count", formatNumber(transfer.packets.length)],
+      [
+        vscode.l10n.t("Original"),
+        vscode.l10n.t("{count} bytes (UTF-8)", {
+          count: formatNumber(transfer.originalSize),
+        }),
+      ],
+      [
+        vscode.l10n.t("Encoded payload"),
+        vscode.l10n.t("{count} bytes", {
+          count: formatNumber(transfer.payloadSize),
+        }),
+      ],
+      [
+        vscode.l10n.t("Compression"),
+        vscode.l10n.t("{percent}% ({method})", {
+          percent: compressionPercent,
+          method: compressedLabel,
+        }),
+      ],
+      [
+        "Base45",
+        vscode.l10n.t("{count} chars", {
+          count: formatNumber(transfer.base45Size),
+        }),
+      ],
+      [vscode.l10n.t("Protocol"), "QTXT1"],
+      [vscode.l10n.t("QR count"), formatNumber(transfer.packets.length)],
     ],
-    hint: "Use Previous / Next or the Left / Right arrow keys.",
+    hint: vscode.l10n.t(
+      "Use Previous / Next or the Left / Right arrow keys.",
+    ),
   };
 }
 
@@ -198,19 +222,33 @@ function plainViewData(
     images: result.qrSvgs.map(svgDataUrl),
     versions: result.qrSvgs.map(qrVersionFromSvg),
     maxQrVersion,
-    imageAltPrefix: "Plain text QR code",
+    imageAltPrefix: vscode.l10n.t("Plain text QR code"),
     stats: [
-      ["Original", `${formatNumber(result.originalSize)} bytes (UTF-8)`],
-      ["Encoded payload", `${formatNumber(result.originalSize)} bytes (UTF-8 text)`],
-      ["Compression", "None"],
-      ["Base45", "Not used"],
-      ["Protocol", "None (plain text)"],
-      ["QR count", formatNumber(result.qrSvgs.length)],
+      [
+        vscode.l10n.t("Original"),
+        vscode.l10n.t("{count} bytes (UTF-8)", {
+          count: formatNumber(result.originalSize),
+        }),
+      ],
+      [
+        vscode.l10n.t("Encoded payload"),
+        vscode.l10n.t("{count} bytes (UTF-8 text)", {
+          count: formatNumber(result.originalSize),
+        }),
+      ],
+      [vscode.l10n.t("Compression"), vscode.l10n.t("None")],
+      ["Base45", vscode.l10n.t("Not used")],
+      [vscode.l10n.t("Protocol"), vscode.l10n.t("None (plain text)")],
+      [vscode.l10n.t("QR count"), formatNumber(result.qrSvgs.length)],
     ],
     hint:
       result.qrSvgs.length === 1
-        ? "Scanning this QR code returns the original text directly."
-        : "Scan in display order and concatenate the results without separators.",
+        ? vscode.l10n.t(
+            "Scanning this QR code returns the original text directly.",
+          )
+        : vscode.l10n.t(
+            "Scan in display order and concatenate the results without separators.",
+          ),
   };
 }
 
@@ -245,9 +283,23 @@ function createHtml(
   for (const [key, data] of cache) {
     initialData[key] = data;
   }
+  const labels = {
+    plainMode: vscode.l10n.t(
+      "Plain text QR (no QTXT1 protocol, compression, or Base45)",
+    ),
+    maximumQrVersion: vscode.l10n.t("Maximum QR version"),
+    navigation: vscode.l10n.t("QR navigation"),
+    first: vscode.l10n.t("First"),
+    previous: vscode.l10n.t("Previous"),
+    next: vscode.l10n.t("Next"),
+    last: vscode.l10n.t("Last"),
+    generating: vscode.l10n.t("Generating QR code..."),
+    currentQrVersion: vscode.l10n.t("Current QR version"),
+    packet: vscode.l10n.t("Packet"),
+  };
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${escapeHtml(vscode.env.language)}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -288,24 +340,24 @@ function createHtml(
     <h1>QR Text Transfer</h1>
     <div class="mode">
       <input id="plainMode" type="checkbox"${initialMode === "plain" ? " checked" : ""}>
-      <label for="plainMode">Plain text QR (no QTXT1 protocol, compression, or Base45)</label>
+      <label for="plainMode">${escapeHtml(labels.plainMode)}</label>
     </div>
     <div class="version-control">
-      <label for="maxQrVersion">Maximum QR version</label>
+      <label for="maxQrVersion">${escapeHtml(labels.maximumQrVersion)}</label>
       <input id="maxQrVersion" type="range" min="${MIN_MAX_QR_VERSION}" max="${MAX_MAX_QR_VERSION}" step="1" value="${initialMaxQrVersion}">
       <output id="maxQrVersionValue" for="maxQrVersion">${initialMaxQrVersion}</output>
     </div>
-    <div id="controls" class="controls" aria-label="QR navigation" hidden>
-      <button id="first" type="button">First</button>
-      <button id="previous" type="button">Previous</button>
+    <div id="controls" class="controls" aria-label="${escapeHtml(labels.navigation)}" hidden>
+      <button id="first" type="button">${escapeHtml(labels.first)}</button>
+      <button id="previous" type="button">${escapeHtml(labels.previous)}</button>
       <span id="position" aria-live="polite"></span>
-      <button id="next" type="button">Next</button>
-      <button id="last" type="button">Last</button>
+      <button id="next" type="button">${escapeHtml(labels.next)}</button>
+      <button id="last" type="button">${escapeHtml(labels.last)}</button>
     </div>
     <div class="qr-area">
       <div id="loading" class="loading" hidden>
         <span class="spinner" aria-hidden="true"></span>
-        <span>Generating QR code...</span>
+        <span>${escapeHtml(labels.generating)}</span>
       </div>
       <div id="error" class="error" role="alert" hidden></div>
       <div id="qrFrame" class="qr-frame" hidden><img id="qr"></div>
@@ -316,6 +368,7 @@ function createHtml(
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
     const cache = ${safeJson(initialData)};
+    const labels = ${safeJson(labels)};
     const cacheOrder = Object.keys(cache);
     let mode = ${safeJson(initialMode)};
     let maxQrVersion = ${initialMaxQrVersion};
@@ -417,19 +470,19 @@ function createHtml(
         stats.append(term, description);
       }
       const maxVersionTerm = document.createElement('dt');
-      maxVersionTerm.textContent = 'Maximum QR version:';
+      maxVersionTerm.textContent = labels.maximumQrVersion + ':';
       const maxVersionDescription = document.createElement('dd');
       maxVersionDescription.textContent = String(data.maxQrVersion);
       stats.append(maxVersionTerm, maxVersionDescription);
 
       const versionTerm = document.createElement('dt');
-      versionTerm.textContent = 'Current QR version:';
+      versionTerm.textContent = labels.currentQrVersion + ':';
       const versionDescription = document.createElement('dd');
       versionDescription.textContent = String(data.versions[current]);
       stats.append(versionTerm, versionDescription);
       if (data.images.length > 1) {
         const term = document.createElement('dt');
-        term.textContent = 'Packet:';
+        term.textContent = labels.packet + ':';
         const description = document.createElement('dd');
         description.textContent = (current + 1) + ' / ' + data.images.length;
         stats.append(term, description);
@@ -512,9 +565,14 @@ function safeJson(value: unknown): string {
 }
 
 function formatNumber(value: number): string {
-  return new Intl.NumberFormat("en-US").format(value);
+  return new Intl.NumberFormat(vscode.env.language).format(value);
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }

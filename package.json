@@ -1,7 +1,7 @@
 {
   "name": "vscode-qr-text-transfer",
-  "displayName": "QR Text Transfer",
-  "description": "Transfer selected text offline through one or more QR codes.",
+  "displayName": "%displayName%",
+  "description": "%description%",
   "version": "0.1.0",
   "publisher": "ten9miq",
   "license": "MIT",
@@ -21,22 +21,23 @@
     "onCommand:qrTextTransfer.decodeSelection"
   ],
   "main": "./out/src/extension.js",
+  "l10n": "./l10n",
   "contributes": {
     "commands": [
       {
         "command": "qrTextTransfer.encodeSelection",
-        "title": "Encode Selection to QR",
-        "category": "QR Text Transfer"
+        "title": "%command.encodeSelection.title%",
+        "category": "%command.category%"
       },
       {
         "command": "qrTextTransfer.encodeSelectionPlain",
-        "title": "Encode Selection as Plain Text QR",
-        "category": "QR Text Transfer"
+        "title": "%command.encodeSelectionPlain.title%",
+        "category": "%command.category%"
       },
       {
         "command": "qrTextTransfer.decodeSelection",
-        "title": "Decode QR Transfer",
-        "category": "QR Text Transfer"
+        "title": "%command.decodeSelection.title%",
+        "category": "%command.category%"
       }
     ],
     "menus": {
@@ -49,7 +50,7 @@
       ]
     },
     "configuration": {
-      "title": "QR Text Transfer",
+      "title": "%configuration.title%",
       "properties": {
         "qrTextTransfer.errorCorrectionLevel": {
           "type": "string",
@@ -60,21 +61,21 @@
             "H"
           ],
           "default": "L",
-          "description": "QR code error correction level. Higher levels reduce capacity."
+          "description": "%configuration.errorCorrectionLevel.description%"
         },
         "qrTextTransfer.maxQrVersion": {
           "type": "integer",
           "default": 30,
           "minimum": 4,
           "maximum": 40,
-          "description": "Maximum QR Code version for both QTXT1 and plain-text modes. Smaller values produce less dense QR codes and may increase the QR count."
+          "description": "%configuration.maxQrVersion.description%"
         },
         "qrTextTransfer.brotliQuality": {
           "type": "integer",
           "default": 11,
           "minimum": 0,
           "maximum": 11,
-          "description": "Brotli compression quality used before QR encoding."
+          "description": "%configuration.brotliQuality.description%"
         }
       }
     }
