@@ -1,6 +1,6 @@
 {
   "displayName": "QR Text Transfer",
-  "description": "Transfer selected text offline through one or more QR codes.",
+  "description": "Transfer long text offline by compressing it with Brotli and automatically splitting it across multiple QR codes.",
   "command.category": "QR Text Transfer",
   "command.encodeSelection.title": "Encode Selection to QR",
   "command.encodeSelectionPlain.title": "Encode Selection as Plain Text QR",

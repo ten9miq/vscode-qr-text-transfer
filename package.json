@@ -2,7 +2,7 @@
   "name": "vscode-qr-text-transfer",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "ten9miq",
   "license": "MIT",
   "icon": "assets/icon.png",
@@ -15,6 +15,22 @@
   },
   "categories": [
     "Other"
+  ],
+  "keywords": [
+    "qr",
+    "qrcode",
+    "qr code",
+    "text transfer",
+    "long text",
+    "multiple qr",
+    "split qr",
+    "offline transfer",
+    "air gap",
+    "air-gapped",
+    "data transfer",
+    "brotli",
+    "base45",
+    "share text"
   ],
   "activationEvents": [
     "onCommand:qrTextTransfer.encodeSelection",

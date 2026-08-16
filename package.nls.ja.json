@@ -1,6 +1,6 @@
 {
   "displayName": "QR Text Transfer",
-  "description": "選択したテキストを、1個以上のQRコードを使ってオフラインで転送します。",
+  "description": "長いテキストをBrotliで圧縮し、複数のQRコードへ自動分割してオフラインで転送します。",
   "command.category": "QR Text Transfer",
   "command.encodeSelection.title": "選択範囲をQRにエンコード",
   "command.encodeSelectionPlain.title": "選択範囲をプレーンテキストQRとしてエンコード",

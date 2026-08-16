@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) | [日本語](CHANGELOG.ja.md)
 
+## 0.1.1
+
+- Improve Marketplace discoverability with search keywords and a more descriptive summary.
+
 ## 0.1.0
 
 - Encode selected text or an entire document as one or more local QR codes.
