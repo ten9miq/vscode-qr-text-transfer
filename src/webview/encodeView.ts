@@ -2,7 +2,14 @@ import { randomBytes } from "node:crypto";
 
 import * as vscode from "vscode";
 
+import {
+  MAX_MAX_QR_VERSION,
+  MIN_MAX_QR_VERSION,
+} from "../config";
 import type { EncodedTransfer } from "../protocol/transfer";
+import { qrVersionFromSvg } from "../qr/generator";
+
+const MAX_VIEW_CACHE_ENTRIES = 6;
 
 export type QrDisplayMode = "protocol" | "plain";
 
@@ -18,14 +25,17 @@ export interface PlainQrResult {
 
 export interface EncodeViewOptions {
   initialMode: QrDisplayMode;
+  initialMaxQrVersion: number;
   initialProtocol?: ProtocolQrResult;
   initialPlain?: PlainQrResult;
-  generateProtocol: () => Promise<ProtocolQrResult>;
-  generatePlain: () => Promise<PlainQrResult>;
+  generateProtocol: (maxQrVersion: number) => Promise<ProtocolQrResult>;
+  generatePlain: (maxQrVersion: number) => Promise<PlainQrResult>;
 }
 
 interface ViewData {
   images: readonly string[];
+  versions: readonly number[];
+  maxQrVersion: number;
   imageAltPrefix: string;
   stats: readonly (readonly [string, string])[];
   hint: string;
@@ -34,6 +44,8 @@ interface ViewData {
 interface GenerateMessage {
   type: "generate";
   mode: QrDisplayMode;
+  maxQrVersion: number;
+  requestId: number;
 }
 
 export function showEncodeView(options: EncodeViewOptions): void {
@@ -44,16 +56,24 @@ export function showEncodeView(options: EncodeViewOptions): void {
     { enableScripts: true, retainContextWhenHidden: true },
   );
 
-  const cache = new Map<QrDisplayMode, ViewData>();
+  const cache = new Map<string, ViewData>();
   if (options.initialProtocol) {
-    cache.set("protocol", protocolViewData(options.initialProtocol));
+    setCachedView(
+      cache,
+      viewCacheKey("protocol", options.initialMaxQrVersion),
+      protocolViewData(options.initialProtocol, options.initialMaxQrVersion),
+    );
   }
   if (options.initialPlain) {
-    cache.set("plain", plainViewData(options.initialPlain));
+    setCachedView(
+      cache,
+      viewCacheKey("plain", options.initialMaxQrVersion),
+      plainViewData(options.initialPlain, options.initialMaxQrVersion),
+    );
   }
 
   let disposed = false;
-  const pending = new Map<QrDisplayMode, Promise<ViewData>>();
+  const pending = new Map<string, Promise<ViewData>>();
   panel.onDidDispose(() => {
     disposed = true;
   });
@@ -62,31 +82,40 @@ export function showEncodeView(options: EncodeViewOptions): void {
       return;
     }
 
-    const cached = cache.get(message.mode);
+    const key = viewCacheKey(message.mode, message.maxQrVersion);
+    const cached = cache.get(key);
     if (cached) {
       if (!disposed) {
         await panel.webview.postMessage({
           type: "modeReady",
           mode: message.mode,
+          maxQrVersion: message.maxQrVersion,
+          requestId: message.requestId,
           data: cached,
         });
       }
       return;
     }
 
-    let generation = pending.get(message.mode);
+    let generation = pending.get(key);
     if (!generation) {
-      generation = generateViewData(message.mode, options);
-      pending.set(message.mode, generation);
+      generation = generateViewData(
+        message.mode,
+        message.maxQrVersion,
+        options,
+      );
+      pending.set(key, generation);
     }
 
     try {
       const data = await generation;
-      cache.set(message.mode, data);
+      setCachedView(cache, key, data);
       if (!disposed) {
         await panel.webview.postMessage({
           type: "modeReady",
           mode: message.mode,
+          maxQrVersion: message.maxQrVersion,
+          requestId: message.requestId,
           data,
         });
       }
@@ -95,28 +124,45 @@ export function showEncodeView(options: EncodeViewOptions): void {
         await panel.webview.postMessage({
           type: "modeError",
           mode: message.mode,
+          maxQrVersion: message.maxQrVersion,
+          requestId: message.requestId,
           message: errorMessage(error),
         });
       }
     } finally {
-      pending.delete(message.mode);
+      pending.delete(key);
     }
   });
 
-  panel.webview.html = createHtml(panel.webview, options.initialMode, cache);
+  panel.webview.html = createHtml(
+    panel.webview,
+    options.initialMode,
+    options.initialMaxQrVersion,
+    cache,
+  );
 }
 
 async function generateViewData(
   mode: QrDisplayMode,
+  maxQrVersion: number,
   options: EncodeViewOptions,
 ): Promise<ViewData> {
   if (mode === "plain") {
-    return plainViewData(await options.generatePlain());
+    return plainViewData(
+      await options.generatePlain(maxQrVersion),
+      maxQrVersion,
+    );
   }
-  return protocolViewData(await options.generateProtocol());
+  return protocolViewData(
+    await options.generateProtocol(maxQrVersion),
+    maxQrVersion,
+  );
 }
 
-function protocolViewData(result: ProtocolQrResult): ViewData {
+function protocolViewData(
+  result: ProtocolQrResult,
+  maxQrVersion: number,
+): ViewData {
   const { transfer, qrSvgs } = result;
   const compressionPercent =
     transfer.originalSize === 0
@@ -129,6 +175,8 @@ function protocolViewData(result: ProtocolQrResult): ViewData {
 
   return {
     images: qrSvgs.map(svgDataUrl),
+    versions: qrSvgs.map(qrVersionFromSvg),
+    maxQrVersion,
     imageAltPrefix: "QTXT1 transfer packet",
     stats: [
       ["Original", `${formatNumber(transfer.originalSize)} bytes (UTF-8)`],
@@ -142,9 +190,14 @@ function protocolViewData(result: ProtocolQrResult): ViewData {
   };
 }
 
-function plainViewData(result: PlainQrResult): ViewData {
+function plainViewData(
+  result: PlainQrResult,
+  maxQrVersion: number,
+): ViewData {
   return {
     images: result.qrSvgs.map(svgDataUrl),
+    versions: result.qrSvgs.map(qrVersionFromSvg),
+    maxQrVersion,
     imageAltPrefix: "Plain text QR code",
     stats: [
       ["Original", `${formatNumber(result.originalSize)} bytes (UTF-8)`],
@@ -161,15 +214,36 @@ function plainViewData(result: PlainQrResult): ViewData {
   };
 }
 
+function viewCacheKey(mode: QrDisplayMode, maxQrVersion: number): string {
+  return `${mode}:${maxQrVersion}`;
+}
+
+function setCachedView(
+  cache: Map<string, ViewData>,
+  key: string,
+  data: ViewData,
+): void {
+  cache.delete(key);
+  cache.set(key, data);
+  while (cache.size > MAX_VIEW_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value as string | undefined;
+    if (oldest === undefined) {
+      break;
+    }
+    cache.delete(oldest);
+  }
+}
+
 function createHtml(
   webview: vscode.Webview,
   initialMode: QrDisplayMode,
-  cache: ReadonlyMap<QrDisplayMode, ViewData>,
+  initialMaxQrVersion: number,
+  cache: ReadonlyMap<string, ViewData>,
 ): string {
   const nonce = randomBytes(16).toString("base64");
-  const initialData: Partial<Record<QrDisplayMode, ViewData>> = {};
-  for (const [mode, data] of cache) {
-    initialData[mode] = data;
+  const initialData: Record<string, ViewData> = {};
+  for (const [key, data] of cache) {
+    initialData[key] = data;
   }
 
   return `<!doctype html>
@@ -187,6 +261,9 @@ function createHtml(
     .mode { display: flex; align-items: center; gap: 8px; }
     .mode input { width: 16px; height: 16px; }
     .mode label { cursor: pointer; }
+    .version-control { display: grid; grid-template-columns: auto minmax(180px, 320px) 2.5rem; align-items: center; gap: 10px; }
+    .version-control input { width: 100%; }
+    .version-control output { text-align: right; font-variant-numeric: tabular-nums; }
     .controls { display: grid; grid-template-columns: repeat(5, auto); align-items: center; gap: 8px; }
     button { padding: 6px 12px; color: var(--vscode-button-foreground); background: var(--vscode-button-background); border: 0; border-radius: 2px; cursor: pointer; }
     button:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
@@ -213,6 +290,11 @@ function createHtml(
       <input id="plainMode" type="checkbox"${initialMode === "plain" ? " checked" : ""}>
       <label for="plainMode">Plain text QR (no QTXT1 protocol, compression, or Base45)</label>
     </div>
+    <div class="version-control">
+      <label for="maxQrVersion">Maximum QR version</label>
+      <input id="maxQrVersion" type="range" min="${MIN_MAX_QR_VERSION}" max="${MAX_MAX_QR_VERSION}" step="1" value="${initialMaxQrVersion}">
+      <output id="maxQrVersionValue" for="maxQrVersion">${initialMaxQrVersion}</output>
+    </div>
     <div id="controls" class="controls" aria-label="QR navigation" hidden>
       <button id="first" type="button">First</button>
       <button id="previous" type="button">Previous</button>
@@ -234,9 +316,15 @@ function createHtml(
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
     const cache = ${safeJson(initialData)};
+    const cacheOrder = Object.keys(cache);
     let mode = ${safeJson(initialMode)};
+    let maxQrVersion = ${initialMaxQrVersion};
     let current = 0;
+    let latestRequestId = 0;
+    let versionDebounce;
     const plainMode = document.getElementById('plainMode');
+    const maxQrVersionInput = document.getElementById('maxQrVersion');
+    const maxQrVersionValue = document.getElementById('maxQrVersionValue');
     const controls = document.getElementById('controls');
     const qrFrame = document.getElementById('qrFrame');
     const qr = document.getElementById('qr');
@@ -250,16 +338,44 @@ function createHtml(
     const next = document.getElementById('next');
     const last = document.getElementById('last');
 
+    function viewCacheKey(targetMode, targetMaxQrVersion) {
+      return targetMode + ':' + targetMaxQrVersion;
+    }
+
+    function setCachedView(key, data) {
+      delete cache[key];
+      const existingIndex = cacheOrder.indexOf(key);
+      if (existingIndex >= 0) cacheOrder.splice(existingIndex, 1);
+      cache[key] = data;
+      cacheOrder.push(key);
+      while (cacheOrder.length > ${MAX_VIEW_CACHE_ENTRIES}) {
+        const activeKey = viewCacheKey(mode, maxQrVersion);
+        const oldestIndex = cacheOrder.findIndex(candidate => candidate !== activeKey);
+        if (oldestIndex < 0) break;
+        const [oldest] = cacheOrder.splice(oldestIndex, 1);
+        delete cache[oldest];
+      }
+    }
+
     function requestMode(nextMode) {
       mode = nextMode;
       current = 0;
-      const data = cache[mode];
+      const requestId = ++latestRequestId;
+      const key = viewCacheKey(mode, maxQrVersion);
+      const data = cache[key];
       if (data) {
         render(data);
         return;
       }
       showLoading();
-      vscode.postMessage({ type: 'generate', mode });
+      vscode.postMessage({ type: 'generate', mode, maxQrVersion, requestId });
+    }
+
+    function applySelectedMaxQrVersion() {
+      const selected = Number(maxQrVersionInput.value);
+      if (!Number.isInteger(selected) || selected === maxQrVersion) return;
+      maxQrVersion = selected;
+      requestMode(mode);
     }
 
     function showLoading() {
@@ -300,6 +416,17 @@ function createHtml(
         description.textContent = pair[1];
         stats.append(term, description);
       }
+      const maxVersionTerm = document.createElement('dt');
+      maxVersionTerm.textContent = 'Maximum QR version:';
+      const maxVersionDescription = document.createElement('dd');
+      maxVersionDescription.textContent = String(data.maxQrVersion);
+      stats.append(maxVersionTerm, maxVersionDescription);
+
+      const versionTerm = document.createElement('dt');
+      versionTerm.textContent = 'Current QR version:';
+      const versionDescription = document.createElement('dd');
+      versionDescription.textContent = String(data.versions[current]);
+      stats.append(versionTerm, versionDescription);
       if (data.images.length > 1) {
         const term = document.createElement('dt');
         term.textContent = 'Packet:';
@@ -313,14 +440,27 @@ function createHtml(
     }
 
     plainMode.addEventListener('change', () => {
+      clearTimeout(versionDebounce);
+      const selected = Number(maxQrVersionInput.value);
+      if (Number.isInteger(selected)) maxQrVersion = selected;
       requestMode(plainMode.checked ? 'plain' : 'protocol');
     });
-    first.addEventListener('click', () => { current = 0; render(cache[mode]); });
-    previous.addEventListener('click', () => { if (current > 0) current -= 1; render(cache[mode]); });
-    next.addEventListener('click', () => { if (current < cache[mode].images.length - 1) current += 1; render(cache[mode]); });
-    last.addEventListener('click', () => { current = cache[mode].images.length - 1; render(cache[mode]); });
+    maxQrVersionInput.addEventListener('input', () => {
+      maxQrVersionValue.textContent = maxQrVersionInput.value;
+      clearTimeout(versionDebounce);
+      versionDebounce = setTimeout(applySelectedMaxQrVersion, 300);
+    });
+    maxQrVersionInput.addEventListener('change', () => {
+      clearTimeout(versionDebounce);
+      applySelectedMaxQrVersion();
+    });
+    first.addEventListener('click', () => { current = 0; render(cache[viewCacheKey(mode, maxQrVersion)]); });
+    previous.addEventListener('click', () => { if (current > 0) current -= 1; render(cache[viewCacheKey(mode, maxQrVersion)]); });
+    next.addEventListener('click', () => { const data = cache[viewCacheKey(mode, maxQrVersion)]; if (current < data.images.length - 1) current += 1; render(data); });
+    last.addEventListener('click', () => { const data = cache[viewCacheKey(mode, maxQrVersion)]; current = data.images.length - 1; render(data); });
     document.addEventListener('keydown', (event) => {
-      const data = cache[mode];
+      if (event.target === maxQrVersionInput) return;
+      const data = cache[viewCacheKey(mode, maxQrVersion)];
       if (!data) return;
       if (event.key === 'ArrowLeft' && current > 0) { current -= 1; render(data); }
       if (event.key === 'ArrowRight' && current < data.images.length - 1) { current += 1; render(data); }
@@ -328,12 +468,13 @@ function createHtml(
     window.addEventListener('message', (event) => {
       const message = event.data;
       if (message.type === 'modeReady') {
-        cache[message.mode] = message.data;
-        if (message.mode === mode) {
+        const key = viewCacheKey(message.mode, message.maxQrVersion);
+        setCachedView(key, message.data);
+        if (message.requestId === latestRequestId && message.mode === mode && message.maxQrVersion === maxQrVersion) {
           current = 0;
           render(message.data);
         }
-      } else if (message.type === 'modeError' && message.mode === mode) {
+      } else if (message.type === 'modeError' && message.requestId === latestRequestId && message.mode === mode && message.maxQrVersion === maxQrVersion) {
         showError('QR Text Transfer: ' + message.message);
       }
     });
@@ -351,7 +492,14 @@ function isGenerateMessage(message: unknown): message is GenerateMessage {
   const candidate = message as Partial<GenerateMessage>;
   return (
     candidate.type === "generate" &&
-    (candidate.mode === "protocol" || candidate.mode === "plain")
+    (candidate.mode === "protocol" || candidate.mode === "plain") &&
+    Number.isInteger(candidate.maxQrVersion) &&
+    candidate.maxQrVersion !== undefined &&
+    candidate.maxQrVersion >= MIN_MAX_QR_VERSION &&
+    candidate.maxQrVersion <= MAX_MAX_QR_VERSION &&
+    Number.isInteger(candidate.requestId) &&
+    candidate.requestId !== undefined &&
+    candidate.requestId >= 0
   );
 }
 

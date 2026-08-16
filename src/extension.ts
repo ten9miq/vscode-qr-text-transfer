@@ -53,9 +53,11 @@ async function encodeSelection(initialMode: QrDisplayMode): Promise<void> {
     const getMaxQrVersion = (): number =>
       configuration.get<number>("maxQrVersion", DEFAULT_MAX_QR_VERSION);
 
-    const generateProtocol = async (): Promise<ProtocolQrResult> => {
+    const generateProtocol = async (
+      maxQrVersion: number,
+    ): Promise<ProtocolQrResult> => {
       const maxPacketLength = maximumQrAlphanumericLength(
-        getMaxQrVersion(),
+        maxQrVersion,
         errorCorrectionLevel,
       );
       const brotliQuality = configuration.get<number>(
@@ -74,8 +76,9 @@ async function encodeSelection(initialMode: QrDisplayMode): Promise<void> {
       return { transfer, qrSvgs };
     };
 
-    const generatePlain = async (): Promise<PlainQrResult> => {
-      const maxQrVersion = getMaxQrVersion();
+    const generatePlain = async (
+      maxQrVersion: number,
+    ): Promise<PlainQrResult> => {
       return {
         originalSize: Buffer.byteLength(text, "utf8"),
         qrSvgs: await generatePlainTextQrSvgs(
@@ -86,6 +89,7 @@ async function encodeSelection(initialMode: QrDisplayMode): Promise<void> {
       };
     };
 
+    const initialMaxQrVersion = getMaxQrVersion();
     let initialProtocol: ProtocolQrResult | undefined;
     if (initialMode === "protocol") {
       initialProtocol = await vscode.window.withProgress(
@@ -93,12 +97,13 @@ async function encodeSelection(initialMode: QrDisplayMode): Promise<void> {
           location: vscode.ProgressLocation.Notification,
           title: "QR Text Transfer: generating QTXT1 QR codes",
         },
-        generateProtocol,
+        () => generateProtocol(initialMaxQrVersion),
       );
     }
 
     showEncodeView({
       initialMode,
+      initialMaxQrVersion,
       initialProtocol,
       generateProtocol,
       generatePlain,

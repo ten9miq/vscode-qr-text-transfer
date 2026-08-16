@@ -11,7 +11,9 @@ QR Text Transfer is a VS Code extension for moving selected text to another envi
 3. If there is no selection, confirm that you want to encode the entire document.
 4. Scan each displayed QR code. Use **Previous** / **Next**, **First** / **Last**, or the Left / Right arrow keys to navigate multi-packet transfers.
 
-The WebView shows the original byte count, encoded payload size, compression method, Base45 usage, protocol, and QR count.
+The WebView shows the original byte count, encoded payload size, compression method, Base45 usage, protocol, QR count, configured maximum QR version, and the actual version of the displayed QR code.
+
+Use the **Maximum QR version** slider to regenerate the current mode with a limit from `4` to `40`. The slider starts at `qrTextTransfer.maxQrVersion`, applies changes after a short delay, and caches recent mode/version combinations. It affects only the current WebView and does not change the VS Code setting.
 
 ### Plain text mode
 

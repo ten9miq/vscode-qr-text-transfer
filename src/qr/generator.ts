@@ -4,6 +4,7 @@ import type { ErrorCorrectionLevel } from "../config";
 
 const MAX_QR_NUMERIC_CHARACTERS = 7_089;
 const MAX_QR_ALPHANUMERIC_CHARACTERS = 4_296;
+export const QR_MARGIN_MODULES = 4;
 
 export async function generateQrSvg(
   packet: string,
@@ -14,7 +15,7 @@ export async function generateQrSvg(
     {
       type: "svg",
       errorCorrectionLevel,
-      margin: 4,
+      margin: QR_MARGIN_MODULES,
       color: {
         dark: "#000000FF",
         light: "#FFFFFFFF",
@@ -40,7 +41,7 @@ export async function generatePlainTextQrSvgs(
       await QRCode.toString(chunk, {
         type: "svg",
         errorCorrectionLevel,
-        margin: 4,
+        margin: QR_MARGIN_MODULES,
         color: {
           dark: "#000000FF",
           light: "#FFFFFFFF",
@@ -167,6 +168,20 @@ export function maximumQrAlphanumericLength(
   }
 
   return best;
+}
+
+export function qrVersionFromSvg(svg: string): number {
+  const match = /\bviewBox="0 0 (\d+) (\d+)"/.exec(svg);
+  if (!match || match[1] !== match[2]) {
+    throw new Error("Generated QR SVG has an invalid viewBox.");
+  }
+
+  const modules = Number(match[1]) - QR_MARGIN_MODULES * 2;
+  const version = (modules - 17) / 4;
+  if (!Number.isInteger(version) || version < 1 || version > 40) {
+    throw new Error("Generated QR SVG has an invalid module count.");
+  }
+  return version;
 }
 
 function validateQrVersion(version: number): void {

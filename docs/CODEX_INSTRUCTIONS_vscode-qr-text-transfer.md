@@ -406,6 +406,10 @@ Packet: 1 / 4
 - Previous / Next で packet を切り替えられる。
 - ArrowLeft / ArrowRight でも切り替えられる。
 - 現在位置 `1 / N` を表示する。
+- 最大QRバージョンをVersion 4から40まで動的に変更できるスライダーを表示する。
+- スライダーの初期値には`qrTextTransfer.maxQrVersion`を使用するが、変更は現在のWebViewだけに適用し、VS Codeの設定値は書き換えない。
+- スライダー操作は短時間debounceし、モードと最大Versionの組み合わせごとに生成結果をキャッシュする。
+- 設定した最大Versionと、表示中のQRが実際に使用しているVersionを表示する。
 - packet 本文そのものを画面に常時表示する必要はない。
 
 可能なら追加:

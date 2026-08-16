@@ -8,6 +8,7 @@ import {
   generatePlainTextQrSvgs,
   generateQrSvg,
   maximumQrAlphanumericLength,
+  qrVersionFromSvg,
   splitPlainTextIntoQrChunks,
 } from "../src/qr/generator";
 
@@ -16,6 +17,7 @@ test("QR generator returns SVG using an encoded packet", async () => {
   const svg = await generateQrSvg(transfer.packets[0], "L");
   assert.match(svg, /^<svg[^>]+>/);
   assert.match(svg, /shape-rendering="crispEdges"/);
+  assert.equal(qrVersionFromSvg(svg), 3);
 });
 
 test("plain QR generator accepts UTF-8 text without a QTXT1 packet", async () => {
@@ -34,7 +36,16 @@ test("plain QR generator splits text that cannot fit in one QR code", async () =
   assert.equal(qrSvgs.length, 2);
   for (const svg of qrSvgs) {
     assert.match(svg, /^<svg[^>]+>/);
+    assert.ok(qrVersionFromSvg(svg) <= 30);
   }
+});
+
+test("QR version is read from the generated SVG module count", () => {
+  assert.equal(qrVersionFromSvg('<svg viewBox="0 0 145 145"></svg>'), 30);
+  assert.throws(
+    () => qrVersionFromSvg('<svg viewBox="0 0 144 145"></svg>'),
+    /invalid viewBox/,
+  );
 });
 
 test("plain QR chunks do not exceed the configured maximum version", () => {

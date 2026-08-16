@@ -12,4 +12,5 @@
 - Validate duplicate, missing, mixed, and corrupted packets.
 - Generate one or more QR codes from original UTF-8 text without QTXT1, Brotli, or Base45 in plain text mode.
 - Limit both modes to `qrTextTransfer.maxQrVersion` (default `30`) and reuse fitting plain-text lengths for faster generation.
+- Regenerate either WebView mode with a dynamic maximum QR version from `4` to `40`, cache recent results, and show the actual version of the displayed QR code.
 - Lazily generate the selected WebView mode with a loading indicator, including a command that starts directly in plain text mode without protocol processing.
