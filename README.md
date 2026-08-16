@@ -148,7 +148,7 @@ The test suite covers RFC 9285 Base45 vectors, compression choice, CRC32, packet
 
 ## Building a VSIX
 
-Replace the placeholder `publisher` (`replace-me`) and repository URL in `package.json` before Marketplace publication. Then run:
+The `publisher` and repository URL in `package.json` are configured for this repository. Before Marketplace publication, ensure that the `ten9miq` publisher ID is registered and accessible to the publishing account. Then run:
 
 ```bash
 npm install

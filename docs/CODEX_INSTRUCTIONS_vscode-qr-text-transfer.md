@@ -623,13 +623,19 @@ analytics / telemetry を追加しない。
 0.1.0
 ```
 
-Publisher は未確定なので placeholder にする。
+PublisherにはGitHubリポジトリの所有者と同じ`ten9miq`を使用する。
 
 ```json
-"publisher": "REPLACE_ME"
+"publisher": "ten9miq"
 ```
 
-Marketplace 公開前に差し替えられるよう README に記載する。
+Repository URLには次を使用する。
+
+```json
+"url": "https://github.com/ten9miq/vscode-qr-text-transfer.git"
+```
+
+Marketplace公開前に、公開に使用するアカウントからpublisher IDの`ten9miq`を利用できることを確認するようREADMEに記載する。
 
 ---
 

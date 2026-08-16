@@ -188,7 +188,8 @@ npm run compile
 
 ## VSIXの作成
 
-Marketplaceへ公開する前に、`package.json`内の仮の`publisher`（`replace-me`）とリポジトリURLを実際の値へ変更してください。  
+`package.json`の`publisher`とリポジトリURLは、このリポジトリ用に設定済みです。  
+Marketplaceへ公開する前に、公開に使用するアカウントからpublisher IDの`ten9miq`を利用できることを確認してください。  
 その後、次を実行します。
 
 ```bash

@@ -3,11 +3,11 @@
   "displayName": "QR Text Transfer",
   "description": "Transfer selected text offline through one or more QR codes.",
   "version": "0.1.0",
-  "publisher": "replace-me",
+  "publisher": "ten9miq",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/replace-me/vscode-qr-text-transfer.git"
+    "url": "https://github.com/ten9miq/vscode-qr-text-transfer.git"
   },
   "engines": {
     "vscode": "^1.90.0"
