@@ -8,10 +8,12 @@
 - Markdown表内では、表の構造を壊さないため、この規則を適用しない。
 - `README.ja.md` に文章を追加または変更した場合は、複数の日本語文が同じ行に連結されていないことを確認する。
 
-## コード変更後の検証とVSIX生成
+## 変更後の検証とVSIX生成
 
 - コードを変更した場合は、作業完了前に`npm test`を実行し、TypeScriptのコンパイルを含む全テストが成功することを確認する。
 - Windows PowerShellで`npm`の実行に問題がある場合は、`npm.cmd test`を使用する。
-- 全テストの成功後に`npm run package`を実行し、最新コードを含むVSIXファイルを生成する。Windows PowerShellでは必要に応じて`npm.cmd run package`を使用する。
+- コード、README、CHANGELOG、画像、拡張機能メタデータなど、VSIXに収録される内容を変更した場合は、作業完了前に`npm run package`を実行し、変更を含むVSIXファイルを生成する。
+- コードを変更した場合は、全テストの成功後にVSIXを生成する。READMEや画像など、コード以外だけを変更した場合は、テストを省略してVSIXを生成してよい。
+- Windows PowerShellで`npm run package`の実行に問題がある場合は、`npm.cmd run package`を使用する。
 - パッケージング完了後は、生成されたVSIXファイルのパス、更新日時、ファイルサイズを確認する。
 - テストまたはパッケージングに失敗した場合は、成功したものとして扱わず、エラー内容と未完了の作業を報告する。

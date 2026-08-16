@@ -2,7 +2,25 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
-QR Text Transfer is a VS Code extension for moving selected text to another environment through one or more QR codes, without uploading that text anywhere. It preserves UTF-8 text including Japanese, emoji, line endings, tabs, spaces, source code, and JSON.
+QR Text Transfer converts text selected in VS Code into one or more QR codes so it can be transferred to a smartphone or another PC. QR generation, compression, and restoration are performed locally without using a network, cloud storage, or a shared clipboard.
+
+## Key features
+
+- Compress long text with Brotli and split it automatically across multiple QR codes.
+- Restore scanned QTXT1 packets in any order and detect missing, mixed, or corrupted data.
+- Preserve UTF-8 text including Japanese, emoji, line endings, tabs, spaces, source code, and JSON.
+- Generate directly readable QR codes in plain text mode without compression or the QTXT1 protocol.
+- Adjust the maximum QR version to balance scan readability against the number of QR codes.
+
+## Demos
+
+### Generate QR codes
+
+![Generating QR codes from selected text](assets/encode-demo.gif)
+
+### Decode a scanned QR transfer
+
+![Decoding scanned QR packets into the restored text](assets/decode-demo.gif)
 
 ## Encode text
 
@@ -58,7 +76,18 @@ Brotli produces arbitrary binary bytes, but QR scanner results need to survive a
 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:
 ```
 
-Base45 turns each two input bytes into three characters, so its textual representation is about 50% larger than the binary input. QR Alphanumeric mode compensates by storing two characters in 11 bits. For long payloads, excluding QR segment headers, Base45 therefore averages about 8.25 QR data bits per source byte. Standard Base64 is shorter as text, but its lowercase letters and `=` padding do not fit QR Alphanumeric mode, so it normally requires Byte mode and averages about 10.67 QR data bits per source byte.
+Base45 produces a longer string than Base64, but QR Alphanumeric mode stores it in fewer QR data bits than standard Base64 in Byte mode.
+
+| Encoding | QR mode | Characters (1,000 input bytes) | QR data bits | Binary bytes per packet (v30-L) |
+| --- | --- | ---: | ---: | ---: |
+| Base45 | Alphanumeric mode | 1,500 (+50.0%) | 8,250 bits | 1,657 bytes |
+| Standard Base64 | Byte mode | 1,336 (+33.6%) | 10,688 bits | 1,278 bytes |
+
+The 1,000-byte comparison excludes the QR mode and character-count indicators. It uses 11 bits per two Alphanumeric characters and 8 bits per Byte-mode character.
+
+The per-packet comparison includes the same 34-character QTXT1 header. The hypothetical Base64 packet uses an Alphanumeric segment for the header and a Byte-mode segment for the Base64 data.
+
+Under these default conditions, Base45 carries about 29.7% more binary data per packet than standard Base64.
 
 Raw QR Byte mode can be slightly denser than Base45 in theory, but arbitrary binary scanner output is not reliably portable through text fields, editors, or clipboards. Base45 deliberately trades a small amount of theoretical density for predictable text handling and broad scanner interoperability. Compressing before Base45 reduces the expansion for compressible text.
 
@@ -86,7 +115,9 @@ QTXT1:42BF2FDB:001:001:N:30694C07:BB8
 
 The colon (`:`) separates header fields and is also a valid Base45 character. This is unambiguous because the decoder parses the fixed-format header fields first and treats the remaining text as `BASE45_DATA`.
 
-The default maximum final packet length is 2,000 characters, including the 34-character header. QR version selection is automatic.
+In QTXT1 mode, the extension dynamically calculates the maximum Alphanumeric length that fits the selected maximum QR version and error correction level, including the 34-character header within that limit.
+
+With the default maximum QR version `30` and error correction level `L`, the final packet limit is 2,520 characters including the header.
 
 ### Decode validation order
 
