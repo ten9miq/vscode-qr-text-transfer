@@ -5,6 +5,7 @@
   "version": "0.1.0",
   "publisher": "ten9miq",
   "license": "MIT",
+  "icon": "assets/icon.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/ten9miq/vscode-qr-text-transfer.git"
