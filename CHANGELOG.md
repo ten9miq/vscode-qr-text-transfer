@@ -11,5 +11,5 @@
 - Decode shuffled packet text from an editor selection, document, or clipboard.
 - Validate duplicate, missing, mixed, and corrupted packets.
 - Generate one or more QR codes from original UTF-8 text without QTXT1, Brotli, or Base45 in plain text mode.
-- Apply `qrTextTransfer.chunkSize` to plain-text QR chunks and reuse reduced capacity limits for faster generation.
+- Limit both modes to `qrTextTransfer.maxQrVersion` (default `30`) and reuse fitting plain-text lengths for faster generation.
 - Lazily generate the selected WebView mode with a loading indicator, including a command that starts directly in plain text mode without protocol processing.

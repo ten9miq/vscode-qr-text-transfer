@@ -19,7 +19,7 @@ Enable **Plain text QR (no QTXT1 protocol, compression, or Base45)** in the WebV
 
 To start directly in plain text mode, run **QR Text Transfer: Encode Selection as Plain Text QR**. The WebView opens with the checkbox enabled and generates only the plain QR. Brotli compression, Base45 conversion, QTXT1 packet creation, and protocol QR generation are not performed unless you later disable the checkbox.
 
-Plain text mode uses the original text as the QR input. Non-ASCII characters are represented by their UTF-8 bytes by the QR library, and a scanner returns text directly rather than a `QTXT1:` packet. The extension splits the text at Unicode code-point boundaries using `qrTextTransfer.chunkSize` as the maximum number of code points per plain QR. If a configured chunk does not fit the available QR capacity, it is reduced automatically. Scan multiple QR codes in display order and concatenate the scanned strings without adding separators. Because there are no IDs, sequence numbers, totals, or checksums, plain chunks cannot detect missing, reordered, mixed, or corrupted scans.
+Plain text mode uses the original text as the QR input. Non-ASCII characters are represented by their UTF-8 bytes by the QR library, and a scanner returns text directly rather than a `QTXT1:` packet. The extension splits the text at Unicode code-point boundaries so every plain QR stays at or below `qrTextTransfer.maxQrVersion`. Scan multiple QR codes in display order and concatenate the scanned strings without adding separators. Because there are no IDs, sequence numbers, totals, or checksums, plain chunks cannot detect missing, reordered, mixed, or corrupted scans.
 
 ## Decode a transfer
 
@@ -100,28 +100,29 @@ The decoder does not produce partial output. It performs these checks in order:
 Settings:
 
 - `qrTextTransfer.errorCorrectionLevel`: `L` (default), `M`, `Q`, or `H`
-- `qrTextTransfer.chunkSize`: maximum QTXT1 packet length or plain-text Unicode code points per QR (default `2000`)
+- `qrTextTransfer.maxQrVersion`: maximum QR Code version from `4` to `40` for both modes (default `30`)
 - `qrTextTransfer.brotliQuality`: Brotli quality from `0` to `11` (default `11`)
 
 ### Transfer size limits
 
 There is no fixed limit measured in Unicode characters. The effective limit is based on the size of the binary payload selected after comparing raw UTF-8 with Brotli-compressed data.
 
-With the default maximum packet length of 2,000 characters:
+With the default maximum QR version `30` and error correction level `L`:
 
 - The fixed QTXT1 header uses 34 characters.
-- Up to 1,966 Base45 characters remain for data.
-- One packet carries at most 1,310 binary bytes.
+- The calculated maximum QTXT1 packet length is 2,520 alphanumeric characters.
+- Up to 2,486 Base45 characters remain for data.
+- One packet carries at most 1,657 binary bytes.
 - One transfer contains at most 999 packets.
-- The selected binary payload can therefore be at most 1,308,690 bytes (about 1.25 MiB).
+- The selected binary payload can therefore be at most 1,655,343 bytes (about 1.58 MiB).
 
-If Brotli is not smaller and raw UTF-8 is used, this corresponds roughly to 1.30 million ASCII characters, 436,000 common Japanese characters at three UTF-8 bytes each, or 327,000 four-byte emoji. Natural-language text and source code often compress, so their original text can be larger as long as the selected compressed payload stays within the binary limit.
+If Brotli is not smaller and raw UTF-8 is used, this corresponds roughly to 1.65 million ASCII characters, 551,000 common Japanese characters at three UTF-8 bytes each, or 413,000 four-byte emoji. Natural-language text and source code often compress, so their original text can be larger as long as the selected compressed payload stays within the binary limit.
 
-`qrTextTransfer.chunkSize` can be configured from 500 to 3,000 characters. In QTXT1 mode it limits the final packet length, including the 34-character header. At 3,000, the protocol-level binary limit is 1,975,023 bytes, but the usable QR capacity also depends on the error correction level. A high error correction level, especially `H`, may not fit the configured QTXT1 packet length; reduce `chunkSize` if QTXT1 QR generation reports a capacity error.
+`qrTextTransfer.maxQrVersion` can be configured from `4` to `40`. In QTXT1 mode, the extension calculates the largest alphanumeric packet that fits the selected maximum version and error correction level, then includes the 34-character header within that limit. Changing either setting therefore changes the effective transfer-size limit.
 
 Compression occurs before the extension checks whether more than 999 packets would be required. Extremely large input can therefore consume noticeable time and memory before the extension reports the transfer-size error.
 
-In plain text mode, `qrTextTransfer.chunkSize` limits each QR to that many Unicode code points. The extension first tries the configured length. If it exceeds the QR capacity for the UTF-8 byte length, QR segment mode, and selected error correction level, the extension finds a smaller fitting length and reuses that reduced limit for subsequent chunks. Plain text mode does not use compression or the 999-packet QTXT1 limit, but very large input can require many QR codes and substantial generation time and memory.
+In plain text mode, the extension finds the longest Unicode code-point prefix that fits `qrTextTransfer.maxQrVersion` for the UTF-8 byte length, QR segment mode, and selected error correction level. It reuses the resulting length for subsequent chunks to reduce repeated capacity searches. Short chunks can use a lower QR version, but no generated QR exceeds the configured maximum. Plain text mode does not use compression or the 999-packet QTXT1 limit, but very large input can require many QR codes and substantial generation time and memory.
 
 ## Known limitations
 

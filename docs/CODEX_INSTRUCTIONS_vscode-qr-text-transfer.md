@@ -206,13 +206,13 @@ QRCode.toDataURL(
 L
 ```
 
-Version は固定せず、ライブラリの自動選択を基本とする。
+設定した最大Version以下で、ライブラリの自動選択を使用する。
 
 将来的に settings で以下を変更可能な構造にしておく。
 
 ```text
 qrTextTransfer.errorCorrectionLevel
-qrTextTransfer.chunkSize
+qrTextTransfer.maxQrVersion
 qrTextTransfer.brotliQuality
 ```
 
@@ -220,23 +220,29 @@ qrTextTransfer.brotliQuality
 
 ---
 
-# Chunk size
+# Maximum QR version
 
 最大容量ぎりぎりまで詰め込むことを目的にしない。
 
 QR Version 40 は高密度で、画面をスマートフォンで読み取る際に認識性が下がる可能性がある。
 
-初期値として Base45 payload 約 2000 characters / QR を採用する。
+実機確認では、Version 27はiPhoneとAndroidの両方で読み取りやすく、Version 40はAndroidでやや読み取りにくかった。
 
-ただし packet header を含めた最終 QR data length を基準に制限すること。
+容量とのバランスを取るため、最大Versionの初期値として30を採用する。
+
+小さいデータでは30へ固定せず、30以下の最小Versionをライブラリに自動選択させる。
+
+QTXT1モードでは、最大Versionと誤り訂正レベルから、packet headerを含む最大Alphanumeric packet lengthを計算する。
+
+plainモードでは、最大Versionに収まる最長のUnicodeコードポイント列で分割する。
 
 定数としてまとめる。
 
 ```ts
-DEFAULT_MAX_PACKET_LENGTH = 2000
+DEFAULT_MAX_QR_VERSION = 30
 ```
 
-将来的に 1500 / 2000 / 2500 / 3000 等を簡単に試せる構造にする。
+設定可能範囲は、QTXT1ヘッダーと最小ペイロードを全誤り訂正レベルで格納できるVersion 4から、規格上限のVersion 40までとする。
 
 ---
 

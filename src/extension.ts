@@ -3,11 +3,15 @@ import * as vscode from "vscode";
 import {
   DEFAULT_BROTLI_QUALITY,
   DEFAULT_ERROR_CORRECTION_LEVEL,
-  DEFAULT_MAX_PACKET_LENGTH,
+  DEFAULT_MAX_QR_VERSION,
   type ErrorCorrectionLevel,
 } from "./config";
 import { decodeTransfer, encodeTransfer } from "./protocol/transfer";
-import { generatePlainTextQrSvgs, generateQrSvg } from "./qr/generator";
+import {
+  generatePlainTextQrSvgs,
+  generateQrSvg,
+  maximumQrAlphanumericLength,
+} from "./qr/generator";
 import {
   showEncodeView,
   type PlainQrResult,
@@ -46,17 +50,20 @@ async function encodeSelection(initialMode: QrDisplayMode): Promise<void> {
       "errorCorrectionLevel",
       DEFAULT_ERROR_CORRECTION_LEVEL,
     );
-    const getChunkSize = (): number =>
-      configuration.get<number>("chunkSize", DEFAULT_MAX_PACKET_LENGTH);
+    const getMaxQrVersion = (): number =>
+      configuration.get<number>("maxQrVersion", DEFAULT_MAX_QR_VERSION);
 
     const generateProtocol = async (): Promise<ProtocolQrResult> => {
-      const chunkSize = getChunkSize();
+      const maxPacketLength = maximumQrAlphanumericLength(
+        getMaxQrVersion(),
+        errorCorrectionLevel,
+      );
       const brotliQuality = configuration.get<number>(
         "brotliQuality",
         DEFAULT_BROTLI_QUALITY,
       );
       const transfer = encodeTransfer(text, {
-        maxPacketLength: chunkSize,
+        maxPacketLength,
         brotliQuality,
       });
       const qrSvgs = await Promise.all(
@@ -68,13 +75,13 @@ async function encodeSelection(initialMode: QrDisplayMode): Promise<void> {
     };
 
     const generatePlain = async (): Promise<PlainQrResult> => {
-      const chunkSize = getChunkSize();
+      const maxQrVersion = getMaxQrVersion();
       return {
         originalSize: Buffer.byteLength(text, "utf8"),
         qrSvgs: await generatePlainTextQrSvgs(
           text,
           errorCorrectionLevel,
-          chunkSize,
+          maxQrVersion,
         ),
       };
     };

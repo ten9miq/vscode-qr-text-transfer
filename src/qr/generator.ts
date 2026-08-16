@@ -2,6 +2,9 @@ import QRCode from "qrcode";
 
 import type { ErrorCorrectionLevel } from "../config";
 
+const MAX_QR_NUMERIC_CHARACTERS = 7_089;
+const MAX_QR_ALPHANUMERIC_CHARACTERS = 4_296;
+
 export async function generateQrSvg(
   packet: string,
   errorCorrectionLevel: ErrorCorrectionLevel,
@@ -23,12 +26,12 @@ export async function generateQrSvg(
 export async function generatePlainTextQrSvgs(
   text: string,
   errorCorrectionLevel: ErrorCorrectionLevel,
-  maxChunkLength: number,
+  maxQrVersion: number,
 ): Promise<string[]> {
   const chunks = splitPlainTextIntoQrChunks(
     text,
     errorCorrectionLevel,
-    maxChunkLength,
+    maxQrVersion,
   );
   const qrSvgs: string[] = [];
 
@@ -52,16 +55,17 @@ export async function generatePlainTextQrSvgs(
 export function splitPlainTextIntoQrChunks(
   text: string,
   errorCorrectionLevel: ErrorCorrectionLevel,
-  maxChunkLength: number,
+  maxQrVersion: number,
 ): string[] {
-  if (!Number.isInteger(maxChunkLength) || maxChunkLength < 1) {
-    throw new Error("Maximum plain-text chunk length must be a positive integer.");
-  }
+  validateQrVersion(maxQrVersion);
 
   const characters = Array.from(text);
   const chunks: string[] = [];
   let offset = 0;
-  let reusableMaxLength = maxChunkLength;
+  let reusableMaxLength = Math.min(
+    characters.length,
+    MAX_QR_NUMERIC_CHARACTERS,
+  );
 
   while (offset < characters.length) {
     const candidateLength = Math.min(
@@ -71,12 +75,13 @@ export function splitPlainTextIntoQrChunks(
     let length = candidateLength;
     let chunk = characters.slice(offset, offset + length).join("");
 
-    if (!fitsInQrCode(chunk, errorCorrectionLevel)) {
+    if (!fitsInQrCode(chunk, errorCorrectionLevel, maxQrVersion)) {
       length = maximumFittingPrefixLength(
         characters,
         offset,
         candidateLength - 1,
         errorCorrectionLevel,
+        maxQrVersion,
       );
       reusableMaxLength = length;
       chunk = characters.slice(offset, offset + length).join("");
@@ -98,6 +103,7 @@ function maximumFittingPrefixLength(
   offset: number,
   upperBound: number,
   errorCorrectionLevel: ErrorCorrectionLevel,
+  maxQrVersion: number,
 ): number {
   let lower = 1;
   let upper = upperBound;
@@ -106,7 +112,7 @@ function maximumFittingPrefixLength(
   while (lower <= upper) {
     const middle = Math.floor((lower + upper) / 2);
     const candidate = characters.slice(offset, offset + middle).join("");
-    if (fitsInQrCode(candidate, errorCorrectionLevel)) {
+    if (fitsInQrCode(candidate, errorCorrectionLevel, maxQrVersion)) {
       best = middle;
       lower = middle + 1;
     } else {
@@ -120,11 +126,51 @@ function maximumFittingPrefixLength(
 function fitsInQrCode(
   text: string,
   errorCorrectionLevel: ErrorCorrectionLevel,
+  maxQrVersion: number,
 ): boolean {
   try {
-    QRCode.create(text, { errorCorrectionLevel });
+    QRCode.create(text, {
+      errorCorrectionLevel,
+      version: maxQrVersion,
+    });
     return true;
   } catch {
     return false;
+  }
+}
+
+export function maximumQrAlphanumericLength(
+  maxQrVersion: number,
+  errorCorrectionLevel: ErrorCorrectionLevel,
+): number {
+  validateQrVersion(maxQrVersion);
+
+  let lower = 1;
+  let upper = MAX_QR_ALPHANUMERIC_CHARACTERS;
+  let best = 0;
+
+  while (lower <= upper) {
+    const middle = Math.floor((lower + upper) / 2);
+    try {
+      QRCode.create(
+        [{ data: "A".repeat(middle), mode: "alphanumeric" }],
+        {
+          errorCorrectionLevel,
+          version: maxQrVersion,
+        },
+      );
+      best = middle;
+      lower = middle + 1;
+    } catch {
+      upper = middle - 1;
+    }
+  }
+
+  return best;
+}
+
+function validateQrVersion(version: number): void {
+  if (!Number.isInteger(version) || version < 1 || version > 40) {
+    throw new Error("Maximum QR version must be an integer from 1 to 40.");
   }
 }

@@ -62,12 +62,12 @@
           "default": "L",
           "description": "QR code error correction level. Higher levels reduce capacity."
         },
-        "qrTextTransfer.chunkSize": {
+        "qrTextTransfer.maxQrVersion": {
           "type": "integer",
-          "default": 2000,
-          "minimum": 500,
-          "maximum": 3000,
-          "description": "Maximum chunk length. For QTXT1, this includes the packet header. For plain text, this is the maximum number of Unicode code points per QR; actual chunks may be smaller to fit QR capacity."
+          "default": 30,
+          "minimum": 4,
+          "maximum": 40,
+          "description": "Maximum QR Code version for both QTXT1 and plain-text modes. Smaller values produce less dense QR codes and may increase the QR count."
         },
         "qrTextTransfer.brotliQuality": {
           "type": "integer",
