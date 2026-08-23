@@ -141,6 +141,7 @@ export function showEncodeView(options: EncodeViewOptions): void {
     options.initialMaxQrVersion,
     cache,
   );
+  panel.reveal(panel.viewColumn, false);
 }
 
 async function generateViewData(
@@ -335,7 +336,7 @@ function createHtml(
     [hidden] { display: none !important; }
   </style>
 </head>
-<body>
+<body tabindex="-1">
   <main>
     <h1>QR Text Transfer</h1>
     <div class="mode">
@@ -518,6 +519,10 @@ function createHtml(
       if (event.key === 'ArrowLeft' && current > 0) { current -= 1; render(data); }
       if (event.key === 'ArrowRight' && current < data.images.length - 1) { current += 1; render(data); }
     });
+    window.addEventListener('load', () => {
+      window.focus();
+      document.body.focus({ preventScroll: true });
+    }, { once: true });
     window.addEventListener('message', (event) => {
       const message = event.data;
       if (message.type === 'modeReady') {
