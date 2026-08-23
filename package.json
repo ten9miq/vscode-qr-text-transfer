@@ -2,7 +2,7 @@
   "name": "vscode-qr-text-transfer",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "ten9miq",
   "license": "MIT",
   "icon": "assets/icon.png",

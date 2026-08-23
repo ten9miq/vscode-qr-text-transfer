@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) | [日本語](CHANGELOG.ja.md)
 
+## 0.1.2
+
+- Focus the QR WebView and its document when it opens so Left and Right arrow keys can navigate QR packets immediately.
+
 ## 0.1.1
 
 - Improve Marketplace discoverability with search keywords and a more descriptive summary.
