@@ -4,6 +4,8 @@
 
 QR Text Transfer converts text selected in VS Code into one or more QR codes so it can be transferred to a smartphone or another PC. QR generation, compression, and restoration are performed locally without using a network, cloud storage, or a shared clipboard.
 
+[![Visual Studio Marketplace version](https://vsmarketplacebadges.dev/version-short/ten9miq.vscode-qr-text-transfer.svg)](https://marketplace.visualstudio.com/items?itemName=ten9miq.vscode-qr-text-transfer) · [Install from Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=ten9miq.vscode-qr-text-transfer)
+
 ## Key features
 
 - Compress long text with Brotli and split it automatically across multiple QR codes.

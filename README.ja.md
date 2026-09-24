@@ -5,6 +5,8 @@
 QR Text Transferは、VS Codeで選択したテキストを1個以上のQRコードへ変換し、スマートフォンや別のPCへ受け渡すための拡張機能です。  
 ネットワーク、クラウドストレージ、共有クリップボードを使用せず、QRコードの生成、圧縮、復元をすべてローカルで実行します。
 
+[![Visual Studio Marketplaceのバージョン](https://vsmarketplacebadges.dev/version-short/ten9miq.vscode-qr-text-transfer.svg)](https://marketplace.visualstudio.com/items?itemName=ten9miq.vscode-qr-text-transfer) · [Visual Studio Marketplaceからインストール](https://marketplace.visualstudio.com/items?itemName=ten9miq.vscode-qr-text-transfer)
+
 ## 主な特徴
 
 - 長いテキストをBrotliで圧縮し、複数のQRコードへ自動的に分割できます。
