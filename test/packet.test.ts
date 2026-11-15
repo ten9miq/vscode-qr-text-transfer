@@ -9,6 +9,7 @@ import {
 } from "../src/protocol/packet";
 
 const packet = {
+  protocolVersion: "QTXT1" as const,
   transferId: "7F3A91C2",
   sequence: 1,
   total: 4,
@@ -34,7 +35,8 @@ test("packet extraction ignores blank and ordinary lines", () => {
 });
 
 test("packet parser rejects unsupported versions and invalid fields", () => {
-  assert.throws(() => parsePacket("QTXT2:anything"), /Unsupported protocol/);
+  assert.throws(() => parsePacket("QTXT3:anything"), /Unsupported protocol/);
+  assert.throws(() => parsePacket("QTXT2:anything"), /Invalid.*packet format/);
   assert.throws(
     () => parsePacket("QTXT1:7F3A91C2:000:004:B:89ABCDEF:BB8"),
     /sequence/,
@@ -43,6 +45,13 @@ test("packet parser rejects unsupported versions and invalid fields", () => {
     () => parsePacket("QTXT1:7F3A91C2:005:004:B:89ABCDEF:BB8"),
     /sequence cannot exceed/,
   );
-  assert.throws(() => extractPacketStrings("QTXT9:data"), /Unsupported protocol/);
-  assert.throws(() => extractPacketStrings("QRT1:legacy"), /No QTXT1 packets/);
+  assert.throws(() => parsePacket(extractPacketStrings("QTXT9:data")[0]), /Unsupported protocol/);
+  assert.throws(() => extractPacketStrings("QRT1:legacy"), /No QTXT1\/QTXT2 packets/);
+});
+
+test("QTXT2 has the same header length and preserves its version", () => {
+  const filePacket = { ...packet, protocolVersion: "QTXT2" as const };
+  const serialized = serializePacket(filePacket);
+  assert.equal(serialized.length, PACKET_HEADER_LENGTH + filePacket.data.length);
+  assert.deepEqual(parsePacket(serialized), filePacket);
 });

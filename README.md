@@ -2,13 +2,14 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
-QR Text Transfer converts text selected in VS Code into one or more QR codes so it can be transferred to a smartphone or another PC. QR generation, compression, and restoration are performed locally without using a network, cloud storage, or a shared clipboard.
+QR Text Transfer converts text selected in VS Code or a file into one or more QR codes for offline transfer. QR generation, compression, and restoration are performed locally without using a network, cloud storage, or a shared clipboard. File transfers require a QTXT2-compatible decoder, such as this extension, on the receiving side.
 
 [![Visual Studio Marketplace version](https://vsmarketplacebadges.dev/version-short/ten9miq.vscode-qr-text-transfer.svg)](https://marketplace.visualstudio.com/items?itemName=ten9miq.vscode-qr-text-transfer) · [Install from Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=ten9miq.vscode-qr-text-transfer)
 
 ## Key features
 
 - Compress long text with Brotli and split it automatically across multiple QR codes.
+- Transfer files such as PDFs, ZIP archives, and images with QTXT2, preserving their bytes, file names, and extensions.
 - Restore scanned QTXT1 packets in any order and detect missing, mixed, or corrupted data.
 - Preserve UTF-8 text including Japanese, emoji, line endings, tabs, spaces, source code, and JSON.
 - Generate directly readable QR codes in plain text mode without compression or the QTXT1 protocol.
@@ -45,18 +46,26 @@ To start directly in plain text mode, run **QR Text Transfer: Encode Selection a
 
 Plain text mode uses the original text as the QR input. Non-ASCII characters are represented by their UTF-8 bytes by the QR library, and a scanner returns text directly rather than a `QTXT1:` packet. The extension splits the text at Unicode code-point boundaries so every plain QR stays at or below `qrTextTransfer.maxQrVersion`. Scan multiple QR codes in display order and concatenate the scanned strings without adding separators. Because there are no IDs, sequence numbers, totals, or checksums, plain chunks cannot detect missing, reordered, mixed, or corrupted scans.
 
+## Encode a file
+
+Run **QR Text Transfer: Encode File to QR** from the Command Palette and choose a file, or run the command from a file's Explorer context menu. The file is read from disk; unsaved editor changes are not included. The WebView displays QTXT2 QR codes and the original file name. Its maximum QR version slider and navigation work as for text transfers. Plain text mode is unavailable for files.
+
+All file formats, including empty files and files without an extension, use the same binary transfer path. No PDF, archive, or image conversion is performed. Names must be single, Windows-compatible base names; paths, control characters, reserved device names, and names ending in a dot or space are rejected.
+
 ## Decode a transfer
 
-Paste the QR scanner results into an editor with one `QTXT1:` packet per line. Packet order does not matter and blank or unrelated lines are ignored.
+Paste the QR scanner results into an editor with one `QTXT1:` or `QTXT2:` packet per line. Packet order does not matter and blank or unrelated lines are ignored. A single decode operation must contain only one transfer and protocol version.
 
 - Select the packet lines and run **QR Text Transfer: Decode QR Transfer**, or
 - Run the command with no selection and choose the Clipboard or the entire active document.
 
 The restored text opens in a new untitled editor. Identical duplicate packets are accepted. Missing, conflicting, mixed-transfer, corrupted, and unsupported packets produce an error instead of partial output.
 
+For a QTXT2 file, the decoder instead opens a Save dialog with the original file name and extension. Choose a destination to write the exact restored bytes, or cancel to leave the file unsaved. The file is not opened or extracted automatically. Ordinary QR scanner apps return packet text; they do not reconstruct a PDF or ZIP themselves. This extension does not provide a smartphone decoder.
+
 ## Privacy
 
-All encoding, compression, QR generation, and decoding are performed locally. This extension does not upload transferred text to any external service.
+All encoding, compression, QR generation, and decoding are performed locally. This extension does not upload transferred text or files to any external service.
 
 The extension has no telemetry, analytics, cloud storage, or external API calls. The `qrcode` dependency generates QR images inside the extension host.
 
@@ -161,11 +170,30 @@ Compression occurs before the extension checks whether more than 999 packets wou
 
 In plain text mode, the extension finds the longest Unicode code-point prefix that fits `qrTextTransfer.maxQrVersion` for the UTF-8 byte length, QR segment mode, and selected error correction level. It reuses the resulting length for subsequent chunks to reduce repeated capacity searches. Short chunks can use a lower QR version, but no generated QR exceeds the configured maximum. Plain text mode does not use compression or the 999-packet QTXT1 limit, but very large input can require many QR codes and substantial generation time and memory.
 
+## QTXT2 file protocol
+
+Text transfers continue to use QTXT1 with their existing wire format. File transfers use QTXT2, which older versions of the extension cannot decode. The updated decoder accepts both versions and rejects mixed-version transfers and unknown versions.
+
+```text
+File name + size + file bytes → envelope → Brotli or raw bytes → chunks → Base45 → QTXT2 packets → QR
+QTXT2:<ID>:<SEQ>:<TOTAL>:<TYPE>:<CRC>:<BASE45_DATA>
+```
+
+QTXT2 uses the same 34-character header, `B`/`N` compression flags, Base45 alphabet, CRC32 calculation, and 999-packet limit as QTXT1. Here, `B` and `N` describe the complete file envelope instead of UTF-8 text. After packet validation, Base45 decoding, checksum verification, and optional decompression, the envelope contains:
+
+1. A four-byte unsigned big-endian length of the metadata in bytes.
+2. UTF-8 JSON metadata: `{"name":"document.pdf","size":12345}`. The `name` includes the extension; `size` is the original file byte count. Metadata is limited to 65,536 bytes.
+3. Exactly `size` unmodified file bytes, with no text decoding or encoding.
+
+The decoder validates the metadata, base name, and file size before offering to save. The CRC covers the entire transmitted payload, including the metadata. CRC32 detects transfer errors and does not provide authentication.
+
+At the default maximum QR version `30` and error correction level `L`, each packet holds up to 1,657 payload bytes, and a transfer holds up to 1,655,343 bytes (about 1.58 MiB) after compression selection. The envelope is included in that capacity. For uncompressed payloads, 100 KiB takes at least 62 QR codes and 1 MiB at least 633, with metadata potentially adding more. ZIP files and many PDFs are already compressed, so additional compression may offer little benefit. Large transfers require many scans and can consume substantial generation time and memory.
+
 ## Known limitations
 
 - The extension displays QR codes but does not scan or recognize QR images.
-- QTXT1 scanner results must preserve packet text exactly and place each packet on its own line. Plain text mode returns text chunks directly and is not handled by the QTXT1 decoder command; multiple chunks must be scanned in order and concatenated manually.
-- Transfers are not encrypted. Anyone who scans every QR packet can reconstruct the text.
+- QTXT1/QTXT2 scanner results must preserve packet text exactly and place each packet on its own line. Plain text mode returns text chunks directly and is not handled by the transfer decoder command; multiple chunks must be scanned in order and concatenated manually.
+- Transfers are not encrypted. Anyone who scans every QR packet can reconstruct the text or file, including its name.
 - Sequence and total fields support at most 999 packets.
 - Camera quality, display scaling, glare, focus, and scanner behavior require manual testing on the intended devices.
 

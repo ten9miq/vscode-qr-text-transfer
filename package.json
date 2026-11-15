@@ -2,7 +2,7 @@
   "name": "vscode-qr-text-transfer",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "publisher": "ten9miq",
   "license": "MIT",
   "icon": "assets/icon.png",
@@ -21,6 +21,8 @@
     "qrcode",
     "qr code",
     "text transfer",
+    "file transfer",
+    "binary transfer",
     "long text",
     "multiple qr",
     "split qr",
@@ -35,12 +37,18 @@
   "activationEvents": [
     "onCommand:qrTextTransfer.encodeSelection",
     "onCommand:qrTextTransfer.encodeSelectionPlain",
+    "onCommand:qrTextTransfer.encodeFile",
     "onCommand:qrTextTransfer.decodeSelection"
   ],
   "main": "./out/src/extension.js",
   "l10n": "./l10n",
   "contributes": {
     "commands": [
+      {
+        "command": "qrTextTransfer.encodeFile",
+        "title": "%command.encodeFile.title%",
+        "category": "%command.category%"
+      },
       {
         "command": "qrTextTransfer.encodeSelection",
         "title": "%command.encodeSelection.title%",
@@ -58,6 +66,13 @@
       }
     ],
     "menus": {
+      "explorer/context": [
+        {
+          "command": "qrTextTransfer.encodeFile",
+          "when": "!explorerResourceIsFolder",
+          "group": "navigation@100"
+        }
+      ],
       "editor/context": [
         {
           "command": "qrTextTransfer.encodeSelection",

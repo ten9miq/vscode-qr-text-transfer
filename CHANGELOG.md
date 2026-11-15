@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md) | [日本語](CHANGELOG.ja.md)
 
+## 0.2.0
+
+- Add QTXT2 file transfers with original file names, extensions, and exact binary restoration, including PDF, ZIP, and empty files.
+- Add a file encoding command to the Command Palette and Explorer context menu, and save decoded files through a Save dialog.
+- Keep QTXT1 text transfers compatible and reject mixed or unsupported protocol versions.
+
 ## 0.1.2
 
 - Focus the QR WebView and its document when it opens so Left and Right arrow keys can navigate QR packets immediately.

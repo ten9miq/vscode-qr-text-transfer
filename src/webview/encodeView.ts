@@ -30,7 +30,7 @@ export interface EncodeViewOptions {
   initialProtocol?: ProtocolQrResult;
   initialPlain?: PlainQrResult;
   generateProtocol: (maxQrVersion: number) => Promise<ProtocolQrResult>;
-  generatePlain: (maxQrVersion: number) => Promise<PlainQrResult>;
+  generatePlain?: (maxQrVersion: number) => Promise<PlainQrResult>;
 }
 
 interface ViewData {
@@ -79,7 +79,7 @@ export function showEncodeView(options: EncodeViewOptions): void {
     disposed = true;
   });
   panel.webview.onDidReceiveMessage(async (message: unknown) => {
-    if (!isGenerateMessage(message)) {
+    if (!isGenerateMessage(message) || (message.mode === "plain" && !options.generatePlain)) {
       return;
     }
 
@@ -140,6 +140,7 @@ export function showEncodeView(options: EncodeViewOptions): void {
     options.initialMode,
     options.initialMaxQrVersion,
     cache,
+    !!options.generatePlain,
   );
   panel.reveal(panel.viewColumn, false);
 }
@@ -151,7 +152,7 @@ async function generateViewData(
 ): Promise<ViewData> {
   if (mode === "plain") {
     return plainViewData(
-      await options.generatePlain(maxQrVersion),
+      await options.generatePlain!(maxQrVersion),
       maxQrVersion,
     );
   }
@@ -179,13 +180,14 @@ function protocolViewData(
     images: qrSvgs.map(svgDataUrl),
     versions: qrSvgs.map(qrVersionFromSvg),
     maxQrVersion,
-    imageAltPrefix: vscode.l10n.t("QTXT1 transfer packet"),
+    imageAltPrefix: vscode.l10n.t("{protocol} transfer packet", { protocol: transfer.protocolVersion }),
     stats: [
+      ...(transfer.fileName ? [[vscode.l10n.t("File name"), transfer.fileName] as const] : []),
       [
         vscode.l10n.t("Original"),
-        vscode.l10n.t("{count} bytes (UTF-8)", {
-          count: formatNumber(transfer.originalSize),
-        }),
+        transfer.fileName
+          ? vscode.l10n.t("{count} bytes", { count: formatNumber(transfer.originalSize) })
+          : vscode.l10n.t("{count} bytes (UTF-8)", { count: formatNumber(transfer.originalSize) }),
       ],
       [
         vscode.l10n.t("Encoded payload"),
@@ -206,7 +208,7 @@ function protocolViewData(
           count: formatNumber(transfer.base45Size),
         }),
       ],
-      [vscode.l10n.t("Protocol"), "QTXT1"],
+      [vscode.l10n.t("Protocol"), transfer.protocolVersion],
       [vscode.l10n.t("QR count"), formatNumber(transfer.packets.length)],
     ],
     hint: vscode.l10n.t(
@@ -278,6 +280,7 @@ function createHtml(
   initialMode: QrDisplayMode,
   initialMaxQrVersion: number,
   cache: ReadonlyMap<string, ViewData>,
+  supportsPlain: boolean,
 ): string {
   const nonce = randomBytes(16).toString("base64");
   const initialData: Record<string, ViewData> = {};
@@ -339,8 +342,8 @@ function createHtml(
 <body tabindex="-1">
   <main>
     <h1>QR Text Transfer</h1>
-    <div class="mode">
-      <input id="plainMode" type="checkbox"${initialMode === "plain" ? " checked" : ""}>
+    <div class="mode"${supportsPlain ? "" : " hidden"}>
+      <input id="plainMode" type="checkbox"${initialMode === "plain" ? " checked" : ""}${supportsPlain ? "" : " disabled"}>
       <label for="plainMode">${escapeHtml(labels.plainMode)}</label>
     </div>
     <div class="version-control">

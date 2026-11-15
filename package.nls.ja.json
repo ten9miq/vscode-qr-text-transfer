@@ -1,12 +1,13 @@
 {
   "displayName": "QR Text Transfer",
-  "description": "長いテキストをBrotliで圧縮し、複数のQRコードへ自動分割してオフラインで転送します。",
+  "description": "テキストやファイルをBrotli圧縮と複数のQRコードでオフライン転送し、ファイル名と拡張子も保持します。",
   "command.category": "QR Text Transfer",
   "command.encodeSelection.title": "選択範囲をQRにエンコード",
   "command.encodeSelectionPlain.title": "選択範囲をプレーンテキストQRとしてエンコード",
+  "command.encodeFile.title": "ファイルをQRにエンコード",
   "command.decodeSelection.title": "QR転送をデコード",
   "configuration.title": "QR Text Transfer",
   "configuration.errorCorrectionLevel.description": "QRコードの誤り訂正レベルです。高いレベルほど容量が減少します。",
-  "configuration.maxQrVersion.description": "QTXT1モードとプレーンテキストモードで使用する最大QRバージョンです。小さい値ほどQRコードの密度は下がりますが、QRコード数が増える場合があります。",
+  "configuration.maxQrVersion.description": "QTXT1、QTXT2、プレーンテキストモードで使用する最大QRバージョンです。小さい値ほどQRコードの密度は下がりますが、QRコード数が増える場合があります。",
   "configuration.brotliQuality.description": "QRエンコード前に使用するBrotli圧縮の品質です。"
 }

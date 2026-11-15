@@ -1,4 +1,6 @@
 import * as vscode from "vscode";
+import { homedir } from "node:os";
+import { posix } from "node:path";
 
 import {
   DEFAULT_BROTLI_QUALITY,
@@ -7,7 +9,7 @@ import {
   type ErrorCorrectionLevel,
 } from "./config";
 import { localizeErrorMessage } from "./localization";
-import { decodeTransfer, encodeTransfer } from "./protocol/transfer";
+import { decodeQrTransfer, encodeFileTransfer, encodeTransfer } from "./protocol/transfer";
 import {
   generatePlainTextQrSvgs,
   generateQrSvg,
@@ -31,6 +33,10 @@ export function activate(context: vscode.ExtensionContext): void {
       () => encodeSelection("plain"),
     ),
     vscode.commands.registerCommand(
+      "qrTextTransfer.encodeFile",
+      encodeFile,
+    ),
+    vscode.commands.registerCommand(
       "qrTextTransfer.decodeSelection",
       decodeSelection,
     ),
@@ -38,6 +44,48 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {}
+
+async function encodeFile(uri?: vscode.Uri): Promise<void> {
+  try {
+    if (!uri) {
+      const selected = await vscode.window.showOpenDialog({
+        canSelectFiles: true,
+        canSelectFolders: false,
+        canSelectMany: false,
+        openLabel: vscode.l10n.t("Encode File to QR"),
+      });
+      uri = selected?.[0];
+    }
+    if (!uri) {
+      return;
+    }
+    const data = await vscode.workspace.fs.readFile(uri);
+    const name = posix.basename(uri.path);
+    const configuration = vscode.workspace.getConfiguration("qrTextTransfer", uri);
+    const errorCorrectionLevel = configuration.get<ErrorCorrectionLevel>(
+      "errorCorrectionLevel", DEFAULT_ERROR_CORRECTION_LEVEL,
+    );
+    const initialMaxQrVersion = configuration.get<number>("maxQrVersion", DEFAULT_MAX_QR_VERSION);
+    const generateProtocol = async (maxQrVersion: number): Promise<ProtocolQrResult> => {
+      const transfer = encodeFileTransfer(name, data, {
+        maxPacketLength: maximumQrAlphanumericLength(maxQrVersion, errorCorrectionLevel),
+        brotliQuality: configuration.get<number>("brotliQuality", DEFAULT_BROTLI_QUALITY),
+      });
+      const qrSvgs = await Promise.all(transfer.packets.map((packet) => generateQrSvg(packet, errorCorrectionLevel)));
+      return { transfer, qrSvgs };
+    };
+    const initialProtocol = await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: vscode.l10n.t("QR Text Transfer: Generating QTXT2 QR codes..."),
+      },
+      () => generateProtocol(initialMaxQrVersion),
+    );
+    showEncodeView({ initialMode: "protocol", initialMaxQrVersion, initialProtocol, generateProtocol });
+  } catch (error) {
+    void vscode.window.showErrorMessage(`QR Text Transfer: ${localizeErrorMessage(error)}`);
+  }
+}
 
 async function encodeSelection(initialMode: QrDisplayMode): Promise<void> {
   try {
@@ -158,7 +206,7 @@ async function decodeSelection(): Promise<void> {
       const items: Array<vscode.QuickPickItem & { source: "clipboard" | "document" }> = [
         {
           label: vscode.l10n.t("$(clippy) Decode from Clipboard"),
-          description: vscode.l10n.t("Read QTXT1 packets from the clipboard"),
+          description: vscode.l10n.t("Read QTXT1/QTXT2 packets from the clipboard"),
           source: "clipboard",
         },
       ];
@@ -166,7 +214,7 @@ async function decodeSelection(): Promise<void> {
         items.push({
           label: vscode.l10n.t("$(file) Decode Entire Document"),
           description: vscode.l10n.t(
-            "Read QTXT1 packets from the active document",
+            "Read QTXT1/QTXT2 packets from the active document",
           ),
           source: "document",
         });
@@ -183,8 +231,19 @@ async function decodeSelection(): Promise<void> {
           : editor!.document.getText();
     }
 
-    const decoded = decodeTransfer(input);
-    const document = await vscode.workspace.openTextDocument({ content: decoded });
+    const decoded = decodeQrTransfer(input);
+    if (decoded.kind === "file") {
+      const directory = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(homedir());
+      const destination = await vscode.window.showSaveDialog({
+        defaultUri: vscode.Uri.joinPath(directory, decoded.name),
+        saveLabel: vscode.l10n.t("Save Decoded File"),
+      });
+      if (destination) {
+        await vscode.workspace.fs.writeFile(destination, decoded.data);
+      }
+      return;
+    }
+    const document = await vscode.workspace.openTextDocument({ content: decoded.text });
     await vscode.window.showTextDocument(document, { preview: false });
   } catch (error) {
     void vscode.window.showErrorMessage(

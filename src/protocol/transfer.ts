@@ -10,6 +10,7 @@ import {
   type TransferOptions,
 } from "../config";
 import {
+  FILE_PROTOCOL_VERSION,
   MAX_PACKET_COUNT,
   PACKET_HEADER_LENGTH,
   PROTOCOL_VERSION,
@@ -17,9 +18,13 @@ import {
   parsePacket,
   serializePacket,
   type Packet,
+  type ProtocolVersion,
 } from "./packet";
+import { decodeFileEnvelope, encodeFileEnvelope } from "./file";
 
 export interface EncodedTransfer {
+  readonly protocolVersion: ProtocolVersion;
+  readonly fileName?: string;
   readonly packets: string[];
   readonly transferId: string;
   readonly compressionType: "B" | "N";
@@ -37,15 +42,31 @@ export function encodeTransfer(
   text: string,
   options: Partial<TransferOptions> = {},
 ): EncodedTransfer {
-  const resolved = { ...DEFAULT_OPTIONS, ...options };
   if (text.length === 0) {
     throw new Error("Cannot encode an empty string.");
   }
+  return encodeBytes(Buffer.from(text, "utf8"), PROTOCOL_VERSION, options);
+}
+
+export function encodeFileTransfer(
+  name: string,
+  data: Uint8Array,
+  options: Partial<TransferOptions> = {},
+): EncodedTransfer {
+  const transfer = encodeBytes(encodeFileEnvelope(name, data), FILE_PROTOCOL_VERSION, options);
+  return { ...transfer, fileName: name, originalSize: data.byteLength };
+}
+
+function encodeBytes(
+  source: Buffer,
+  protocolVersion: ProtocolVersion,
+  options: Partial<TransferOptions>,
+): EncodedTransfer {
+  const resolved = { ...DEFAULT_OPTIONS, ...options };
   if (!Number.isInteger(resolved.maxPacketLength) || resolved.maxPacketLength <= PACKET_HEADER_LENGTH + 1) {
     throw new Error(`Maximum packet length must be greater than ${PACKET_HEADER_LENGTH + 1}.`);
   }
 
-  const source = Buffer.from(text, "utf8");
   const encoded = encodePayload(source, resolved.brotliQuality);
   const maxDataLength = resolved.maxPacketLength - PACKET_HEADER_LENGTH;
   const maxChunkBytes = largestByteCountForBase45Length(maxDataLength);
@@ -62,6 +83,7 @@ export function encodeTransfer(
   const checksum = crc32Hex(encoded.payload);
   const packets = chunks.map((chunk, index) =>
     serializePacket({
+      protocolVersion,
       transferId,
       sequence: index + 1,
       total: chunks.length,
@@ -72,6 +94,7 @@ export function encodeTransfer(
   );
 
   return {
+    protocolVersion,
     packets,
     transferId,
     compressionType: encoded.type,
@@ -84,11 +107,24 @@ export function encodeTransfer(
   };
 }
 
+export type DecodedTransfer =
+  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "file"; readonly name: string; readonly data: Buffer };
+
+// Preserve the text-only API for existing callers; files require an explicit save flow.
 export function decodeTransfer(input: string | readonly string[]): string {
+  const decoded = decodeQrTransfer(input);
+  if (decoded.kind !== "text") {
+    throw new Error("QTXT2 contains a file; use file decoding.");
+  }
+  return decoded.text;
+}
+
+export function decodeQrTransfer(input: string | readonly string[]): DecodedTransfer {
   const rawPackets =
     typeof input === "string" ? extractPacketStrings(input) : [...input];
   if (rawPackets.length === 0) {
-    throw new Error(`No ${PROTOCOL_VERSION} packets found.`);
+    throw new Error("No QTXT1/QTXT2 packets found.");
   }
 
   const packets = rawPackets.map((raw) => parsePacket(raw));
@@ -139,8 +175,11 @@ export function decodeTransfer(input: string | readonly string[]): string {
     throw new Error(`Brotli decompression error: ${errorMessage(error)}`);
   }
 
+  if (reference.protocolVersion === FILE_PROTOCOL_VERSION) {
+    return { kind: "file", ...decodeFileEnvelope(decoded) };
+  }
   try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(decoded);
+    return { kind: "text", text: new TextDecoder("utf-8", { fatal: true }).decode(decoded) };
   } catch (error) {
     throw new Error(`UTF-8 decode error: ${errorMessage(error)}`);
   }
@@ -151,6 +190,9 @@ function validateConsistentMetadata(
   reference: Packet,
 ): void {
   for (const packet of packets.slice(1)) {
+    if (packet.protocolVersion !== reference.protocolVersion) {
+      throw new Error("Packets from different protocol versions are mixed.");
+    }
     if (packet.transferId !== reference.transferId) {
       throw new Error("Packets from different transfer IDs are mixed.");
     }
